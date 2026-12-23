@@ -74,6 +74,8 @@ class InitInfoBase implements Serializable {
                 } else {
                     Logger.println("Конфигурация не на БСП, запуск миграции ИБ без контроля ${migrationStatusFile}")
                 }
+                // Если запуск завершится исключением, catchError его поглотит, и миграция останется в статусе ошибки
+                exitStatuses.put(command, 1)
                 // Запуск миграции
                 steps.catchError {
                     Integer exitStatus = VRunner.exec(command, true)
@@ -104,7 +106,9 @@ class InitInfoBase implements Serializable {
                 }
             }
 
-            if (Collections.max(exitStatuses.values()) >= 2) {
+            if (exitStatuses.isEmpty()) {
+                Logger.println("Нет команд инициализации ИБ для выполнения")
+            } else if (Collections.max(exitStatuses.values()) >= 2) {
                 Logger.println("Получен неожиданный/неверный результат работы шагов инициализации ИБ. Возможно, имеется ошибка в параметрах запуска vanessa-runner")
                 isInfobaseInitialized = false
             } else if (exitStatuses.values().contains(1)) {

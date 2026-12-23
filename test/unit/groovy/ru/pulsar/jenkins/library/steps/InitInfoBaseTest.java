@@ -2,6 +2,7 @@ package ru.pulsar.jenkins.library.steps;
 
 import groovy.lang.Closure;
 import org.apache.commons.io.IOUtils;
+import org.jenkinsci.plugins.pipeline.utility.steps.fs.FileWrapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -111,6 +113,66 @@ class InitInfoBaseTest {
             assertThat(commands.get(0)).doesNotContain("--exitCodePath");
             vrunner.verify(() -> VRunner.readExitStatusFromFile(anyString(), any(Integer.class)), never());
             verify(steps, never()).error(anyString());
+        }
+    }
+
+    @Test
+    void runFailsWhenMigrationThrowsAndThereAreNoOtherCommands() {
+
+        // given
+        String config = "{"
+                + "\"stages\": {\"initSteps\": true},"
+                + "\"initInfobase\": {\"runMigration\": true}"
+                + "}";
+        JobConfiguration jobConfiguration = ConfigurationReader.create(config);
+        when(steps.findFiles("tools/vrunner.init*.json")).thenReturn(new FileWrapper[0]);
+        // catchError в Jenkins перехватывает исключение и продолжает выполнение
+        when(steps.catchError(any(Closure.class)))
+                .thenAnswer(invocation -> {
+                    Closure<?> body = invocation.getArgument(0);
+                    try {
+                        return body.call();
+                    } catch (RuntimeException e) {
+                        return null;
+                    }
+                });
+
+        try (MockedStatic<VRunner> vrunner = Mockito.mockStatic(VRunner.class)) {
+            vrunner.when(VRunner::getVRunnerPath).thenReturn("vrunner");
+            vrunner.when(() -> VRunner.exec(anyString(), eq(true)))
+                    .thenThrow(new IllegalStateException("Ошибка запуска миграции"));
+
+            // when
+            new InitInfoBase(jobConfiguration).run();
+
+            // then
+            verify(steps).error("Инициализация ИБ завершилась с ошибками");
+        }
+    }
+
+    @Test
+    void runSucceedsWhenThereAreNoInitializationCommands() {
+
+        // given
+        String config = "{"
+                + "\"stages\": {\"initSteps\": true},"
+                + "\"initInfobase\": {\"runMigration\": false}"
+                + "}";
+        JobConfiguration jobConfiguration = ConfigurationReader.create(config);
+        when(steps.findFiles("tools/vrunner.init*.json")).thenReturn(new FileWrapper[0]);
+
+        try (MockedStatic<VRunner> vrunner = Mockito.mockStatic(VRunner.class)) {
+            vrunner.when(VRunner::getVRunnerPath).thenReturn("vrunner");
+
+            // when
+            assertThatCode(() -> new InitInfoBase(jobConfiguration).run())
+                    .doesNotThrowAnyException();
+
+            // then
+            vrunner.verify(() -> VRunner.exec(anyString(), eq(true)), never());
+            verify(steps, never()).error(anyString());
+            verify(steps).stash("init-allure", "build/out/allure/**", true);
+            verify(steps).stash("init-cucumber", "build/out/cucumber/**", true);
         }
     }
 }
