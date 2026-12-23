@@ -117,6 +117,40 @@ class InitInfoBaseTest {
     }
 
     @Test
+    void runFailsWhenMigrationThrowsAndThereAreNoOtherCommands() {
+
+        // given
+        String config = "{"
+                + "\"stages\": {\"initSteps\": true},"
+                + "\"initInfobase\": {\"runMigration\": true}"
+                + "}";
+        JobConfiguration jobConfiguration = ConfigurationReader.create(config);
+        when(steps.findFiles("tools/vrunner.init*.json")).thenReturn(new FileWrapper[0]);
+        // catchError в Jenkins перехватывает исключение и продолжает выполнение
+        when(steps.catchError(any(Closure.class)))
+                .thenAnswer(invocation -> {
+                    Closure<?> body = invocation.getArgument(0);
+                    try {
+                        return body.call();
+                    } catch (RuntimeException e) {
+                        return null;
+                    }
+                });
+
+        try (MockedStatic<VRunner> vrunner = Mockito.mockStatic(VRunner.class)) {
+            vrunner.when(VRunner::getVRunnerPath).thenReturn("vrunner");
+            vrunner.when(() -> VRunner.exec(anyString(), eq(true)))
+                    .thenThrow(new IllegalStateException("Ошибка запуска миграции"));
+
+            // when
+            new InitInfoBase(jobConfiguration).run();
+
+            // then
+            verify(steps).error("Инициализация ИБ завершилась с ошибками");
+        }
+    }
+
+    @Test
     void runSucceedsWhenThereAreNoInitializationCommands() {
 
         // given

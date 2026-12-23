@@ -74,6 +74,8 @@ class InitInfoBase implements Serializable {
                 } else {
                     Logger.println("Конфигурация не на БСП, запуск миграции ИБ без контроля ${migrationStatusFile}")
                 }
+                // Если запуск завершится исключением, catchError его поглотит, и миграция останется в статусе ошибки
+                exitStatuses.put(command, 1)
                 // Запуск миграции
                 steps.catchError {
                     Integer exitStatus = VRunner.exec(command, true)
