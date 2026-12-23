@@ -104,7 +104,9 @@ class InitInfoBase implements Serializable {
                 }
             }
 
-            if (Collections.max(exitStatuses.values()) >= 2) {
+            if (exitStatuses.isEmpty()) {
+                Logger.println("Нет команд инициализации ИБ для выполнения")
+            } else if (Collections.max(exitStatuses.values()) >= 2) {
                 Logger.println("Получен неожиданный/неверный результат работы шагов инициализации ИБ. Возможно, имеется ошибка в параметрах запуска vanessa-runner")
                 isInfobaseInitialized = false
             } else if (exitStatuses.values().contains(1)) {
