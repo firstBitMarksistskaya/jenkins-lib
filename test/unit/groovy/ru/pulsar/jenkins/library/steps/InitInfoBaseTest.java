@@ -175,4 +175,42 @@ class InitInfoBaseTest {
             verify(steps).stash("init-cucumber", "build/out/cucumber/**", true);
         }
     }
+
+    @Test
+    void runDoesNotOverrideLogosConfigWhenItIsEmpty() {
+        assertThat(runAndGetEnv("")).isEmpty();
+    }
+
+    @Test
+    void runPassesLogosConfigWhenItIsFilled() {
+        assertThat(runAndGetEnv("logger.rootLogger=DEBUG"))
+                .containsExactly("LOGOS_CONFIG=logger.rootLogger=DEBUG");
+    }
+
+    private List<String> runAndGetEnv(String logosConfig) {
+
+        // given
+        String config = "{"
+                + "\"stages\": {\"initSteps\": true},"
+                + "\"initInfobase\": {\"runMigration\": false},"
+                + "\"logosConfig\": \"" + logosConfig + "\""
+                + "}";
+        JobConfiguration jobConfiguration = ConfigurationReader.create(config);
+        when(steps.findFiles("tools/vrunner.init*.json")).thenReturn(new FileWrapper[0]);
+
+        List<String> env = new ArrayList<>();
+        when(steps.withEnv(anyList(), any(Closure.class)))
+                .thenAnswer(invocation -> {
+                    // В списке могут быть GString, поэтому приводим элементы к строке
+                    List<?> variables = invocation.getArgument(0);
+                    variables.forEach(variable -> env.add(variable.toString()));
+                    Closure<?> body = invocation.getArgument(1);
+                    return body.call();
+                });
+
+        // when
+        new InitInfoBase(jobConfiguration).run();
+
+        return env;
+    }
 }
