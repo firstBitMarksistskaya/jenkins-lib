@@ -8,8 +8,6 @@ import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.FileUtils
 import ru.pulsar.jenkins.library.utils.Logger
 
-import java.nio.file.Paths
-
 class ResultsTransformer implements Serializable {
 
     public static final String RESULT_STASH = 'edt-issues'
@@ -42,8 +40,7 @@ class ResultsTransformer implements Serializable {
         if (config.sourceFormat == SourceFormat.DESIGNER) {
             srcDir = FileUtils.getFilePath("$env.WORKSPACE/$config.srcDir")
         } else {
-            def src = Paths.get(config.srcDir, "src")
-            srcDir = FileUtils.getFilePath("$env.WORKSPACE/$src")
+            srcDir = FileUtils.getFilePath("$env.WORKSPACE/$config.srcDir/src")
         }
 
         if (transformerType == ResultsTransformerType.STEBI) {
