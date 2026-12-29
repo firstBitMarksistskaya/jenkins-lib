@@ -4,6 +4,8 @@ import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 
 import com.cloudbees.groovy.cps.NonCPS
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 
 import java.nio.file.NoSuchFileException
 
@@ -52,6 +54,26 @@ class VRunner {
 
         String fileContent = steps.readFile(configPath)
         return fileContent.contains("\"$settingName\"")
+    }
+
+    /**
+     * Проверяет, задан ли параметр для команды в конфигурационном файле vanessa-runner:
+     * в секции самой команды или в общей секции default.
+     */
+    static boolean configContainsCommandSetting(String configPath, String commandName, String settingName) {
+        IStepExecutor steps = ContextRegistry.getContext().getStepExecutor()
+
+        if (!steps.fileExists(configPath)) {
+            return false
+        }
+
+        return containsCommandSetting(steps.readFile(configPath), commandName, settingName)
+    }
+
+    @NonCPS
+    private static boolean containsCommandSetting(String fileContent, String commandName, String settingName) {
+        JsonNode settings = new ObjectMapper().readTree(fileContent.replaceAll(/^\uFEFF/, ''))
+        return settings.path(commandName).has(settingName) || settings.path("default").has(settingName)
     }
 
     static Integer readExitStatusFromFile(String path, Integer valueIfNoSuchFile = 1) {

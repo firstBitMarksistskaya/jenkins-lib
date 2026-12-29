@@ -202,6 +202,7 @@ pipeline1C()
   * Выгрузка результатов в формат `jUnit` осуществляется в файл `./build/out/jUnit/syntax.xml` (`syntaxCheck` -> `pathToJUnitReport`).
   * Если в репозитории существует файл `./tools/syntax-check-exception-file.txt`, то команде запуска синтаксического контроля конфигурации данный файл будет передаваться как файл с исключениями сообщений об ошибках (параметр `--exception-file`) (`syntaxCheck` -> `exceptionFile`).
   * Конфигурационный файл по умолчанию уже содержит ряд "режимов проверки" для синтаксического контроля конфигурации (`syntaxCheck` -> `checkModes`).
+  * Если режимы проверки указаны в конфигурационном файле `vanessa-runner` (параметр `--mode` в секции `syntax-check` или `default`), используются они, а значение `syntaxCheck` -> `checkModes` не передается.
 * Трансформация результатов валидации EDT:
   * Используется `stebi` (параметр `resultsTransform` -> `transformer`)
   * Формат файла - `generic issues` для SonarQube 10.3+ (параметр `resultsTransform` -> `genericIssueFormat`)

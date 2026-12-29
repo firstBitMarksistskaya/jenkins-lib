@@ -8,6 +8,7 @@ import java.nio.file.NoSuchFileException;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 class VRunnerTest {
@@ -112,6 +113,37 @@ class VRunnerTest {
 
         // then
         assertThat(result).isEqualTo(command);
+    }
+
+    @Test
+    void configContainsCommandSetting_finds_setting_of_command_or_default() {
+        assertThat(hasSyntaxCheckMode("{\"syntax-check\": {\"--mode\": [\"-Server\"]}}")).isTrue();
+        assertThat(hasSyntaxCheckMode("{\"default\": {\"--mode\": \"-Server\"}}")).isTrue();
+    }
+
+    @Test
+    void configContainsCommandSetting_ignores_other_commands_and_settings() {
+        assertThat(hasSyntaxCheckMode("{\"session\": {\"--mode\": \"kill\"}}")).isFalse();
+        assertThat(hasSyntaxCheckMode("{\"syntax-check\": {\"--groupbymetadata\": true}}")).isFalse();
+        assertThat(hasSyntaxCheckMode("{}")).isFalse();
+    }
+
+    @Test
+    void configContainsCommandSetting_supports_file_with_bom() {
+        assertThat(hasSyntaxCheckMode("\uFEFF{\"syntax-check\": {\"--mode\": [\"-Server\"]}}")).isTrue();
+    }
+
+    @Test
+    void configContainsCommandSetting_returns_false_when_file_does_not_exist() {
+        assertThat(VRunner.configContainsCommandSetting("doesNotExist.json", "syntax-check", "--mode")).isFalse();
+    }
+
+    private static boolean hasSyntaxCheckMode(String content) {
+        IStepExecutor steps = TestUtils.getMockedStepExecutor();
+        TestUtils.setupMockedContext(steps);
+        doReturn(true).when(steps).fileExists("vrunner.json");
+        doReturn(content).when(steps).readFile("vrunner.json");
+        return VRunner.configContainsCommandSetting("vrunner.json", "syntax-check", "--mode");
     }
 
     @Test
