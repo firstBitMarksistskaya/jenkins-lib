@@ -2,6 +2,7 @@ package ru.pulsar.jenkins.library.steps
 
 import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
+import ru.pulsar.jenkins.library.utils.LogosConfig
 
 class Cmd implements Serializable {
 
@@ -19,11 +20,26 @@ class Cmd implements Serializable {
     def run() {
         IStepExecutor steps = ContextRegistry.getContext().getStepExecutor()
 
-        def returnValue
-
         if (returnStatus & returnStdout) {
             steps.error("returnStatus and returnStdout are not supported at the same time")
         }
+
+        def env = steps.env()
+        List<String> logosConfig = LogosConfig.toEnv(env[LogosConfig.BUILD_ENV_NAME] as String)
+        if (logosConfig.isEmpty()) {
+            return runScript(steps)
+        }
+
+        def returnValue
+        steps.withEnv(logosConfig) {
+            returnValue = runScript(steps)
+        }
+
+        return returnValue
+    }
+
+    private def runScript(IStepExecutor steps) {
+        def returnValue
 
         if (steps.isUnix()) {
             returnValue = steps.sh("$script", returnStatus, returnStdout, encoding)
