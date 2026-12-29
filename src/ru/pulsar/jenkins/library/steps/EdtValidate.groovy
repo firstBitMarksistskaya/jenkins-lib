@@ -34,6 +34,13 @@ class EdtValidate implements Serializable {
         String projectList
 
         if (config.sourceFormat == SourceFormat.DESIGNER) {
+            def workspaceDir = "$env.WORKSPACE/$DesignerToEdtFormatTransformation.WORKSPACE"
+
+            if (config.edtSettingsDir) {
+                // проект будет импортирован с диска, файлов прошлой сборки там быть не должно
+                steps.deleteDir(FileUtils.getFilePath(workspaceDir))
+            }
+
             steps.unstash(DesignerToEdtFormatTransformation.WORKSPACE_ZIP_STASH)
             steps.unzip(DesignerToEdtFormatTransformation.WORKSPACE, DesignerToEdtFormatTransformation.WORKSPACE_ZIP)
 
@@ -42,7 +49,16 @@ class EdtValidate implements Serializable {
 
             def projectName = configurationRoot.getName()
 
-            projectList = "--project-name-list $projectName"
+            if (config.edtSettingsDir) {
+                // Настройки скопированы в проект после его импорта, и сохраненная рабочая область о них не знает.
+                // Без .metadata EDT импортирует проект из каталога заново и прочитает .settings с диска.
+                steps.deleteDir(FileUtils.getFilePath("$workspaceDir/.metadata"))
+
+                def projectDir = FileUtils.getFilePath("$workspaceDir/$projectName")
+                projectList = "--project-list \"$projectDir\""
+            } else {
+                projectList = "--project-name-list $projectName"
+            }
         } else {
             def srcDir = config.srcDir
             def projectDir = FileUtils.getFilePath("$env.WORKSPACE/$srcDir")

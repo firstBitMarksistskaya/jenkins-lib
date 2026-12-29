@@ -15,6 +15,9 @@ class JobConfiguration implements Serializable {
     @JsonPropertyDescription("Версия модуля 1C:Enterprise Development Tools формате xxxx.x.x:x86_64")
     String edtVersion
 
+    @JsonPropertyDescription("Путь к каталогу с файлами настроек проекта EDT (*.prefs), которые копируются в каталог .settings проекта после трансформации из формата конфигуратора. По умолчанию не заполнен")
+    String edtSettingsDir
+
     @JsonPropertyDescription("Путь к корневому каталогу с исходниками конфигурации, в случае хранения исходников в формате EDT, необходимо указать путь к проекту")
     String srcDir
 
@@ -82,6 +85,7 @@ class JobConfiguration implements Serializable {
         return "JobConfiguration{" +
             "v8version='" + v8version + '\'' +
             ", edtVersion='" + edtVersion + '\'' +
+            ", edtSettingsDir='" + edtSettingsDir + '\'' +
             ", srcDir='" + srcDir + '\'' +
             ", sourceFormat=" + sourceFormat +
             ", stageFlags=" + stageFlags +
