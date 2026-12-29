@@ -54,9 +54,10 @@ class InitInfoBaseOptions implements Serializable {
 
         @JsonPropertyDescription("""
         Способ инициализации расширения.
-        Поддерживается два варианта:
+        Поддерживается три варианта:
             * fromSource - инициализация расширения из исходников;
-            * fromFile - скачивание скомпилированного cfe по ссылке.
+            * fromFile - скачивание скомпилированного cfe по ссылке;
+            * fromStorage - загрузка последней версии расширения из хранилища расширения.
         """)
         InitExtensionMethod initMethod = InitExtensionMethod.SOURCE
 
@@ -64,8 +65,21 @@ class InitInfoBaseOptions implements Serializable {
         Путь к расширению.
             * В случае если выбран initMethod <fromSource> - указывается путь к исходникам расширения.
             * В случае если выбран initMethod <fromFile> - указывается путь к cfe-файлу
+            * В случае если выбран initMethod <fromStorage> - не используется, см. storagePath
         """)
         String path = "src/cfe/extension"
+
+        @JsonPropertyDescription("""
+        Идентификатор credentials (secret text) с адресом хранилища расширения.
+        Обязателен, если выбран initMethod <fromStorage>.
+        """)
+        String storagePath
+
+        @JsonPropertyDescription("""
+        Идентификатор credentials (username with password) для авторизации в хранилище расширения.
+        Если не заполнен, используются данные авторизации в хранилище основной конфигурации.
+        """)
+        String storage
 
         @JsonPropertyDescription("""
         Шаги, на которых необходимо использовать расширение

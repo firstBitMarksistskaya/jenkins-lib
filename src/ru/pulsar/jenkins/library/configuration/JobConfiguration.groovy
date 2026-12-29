@@ -121,6 +121,12 @@ class JobConfiguration implements Serializable {
         }
     }
 
+    boolean hasSourceExtensions() {
+        return initInfoBaseOptions.extensions.any { extension ->
+            extension.initMethod == InitExtensionMethod.SOURCE
+        }
+    }
+
     boolean templateDBLoaded() {
         return initInfoBaseOptions.templateDBPath != null && !initInfoBaseOptions.templateDBPath.isEmpty()
     }
