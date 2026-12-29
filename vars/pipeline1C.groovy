@@ -19,6 +19,10 @@ String agentEdt
 // Флаг, указывающий на успешность инициализации информационной базы
 Boolean isInfobaseInitialized = true
 
+@Field
+// Флаг, указывающий на пропуск сборки из-за тега в сообщении коммита
+Boolean isCiSkipped = false
+
 void call() {
 
     //noinspection GroovyAssignabilityCheck
@@ -47,11 +51,19 @@ void call() {
                         agent1C = config.v8AgentLabel()
                         agentEdt = config.edtAgentLabel()
                         RepoUtils.computeRepoSlug(env.GIT_URL)
+
+                        isCiSkipped = ciSkip config
+                        if (isCiSkipped) {
+                            currentBuild.result = 'NOT_BUILT'
+                        }
                     }
                 }
             }
 
             stage('Подготовка') {
+                when {
+                    expression { !isCiSkipped }
+                }
                 parallel {
                     stage('Подготовка 1С базы') {
                         when {
@@ -180,6 +192,9 @@ void call() {
             }
 
             stage('Проверка качества') {
+                when {
+                    expression { !isCiSkipped }
+                }
                 parallel {
                     stage('EDT контроль') {
                         when {
@@ -369,7 +384,7 @@ void call() {
                 }
                 when {
                     beforeAgent true
-                    expression { config.stageFlags.sonarqube }
+                    expression { !isCiSkipped && config.stageFlags.sonarqube }
                 }
                 steps {
                     restoreDebugOverridesIfNeeded()
@@ -382,9 +397,13 @@ void call() {
 
         post('post-stage') {
             always {
-                node('agent') {
-                    saveResults config
-                    sendNotifications(config)
+                script {
+                    if (!isCiSkipped) {
+                        node('agent') {
+                            saveResults config
+                            sendNotifications(config)
+                        }
+                    }
                 }
             }
         }

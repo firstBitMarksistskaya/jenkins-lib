@@ -5,6 +5,7 @@
   "srcDir": "src/cf",
   "sourceFormat": "designer",
   "defaultBranch": "main",
+  "ciSkipTag": "",
   "secrets": {
     "storagePath": "UNKNOWN_ID",
     "storage": "UNKNOWN_ID",

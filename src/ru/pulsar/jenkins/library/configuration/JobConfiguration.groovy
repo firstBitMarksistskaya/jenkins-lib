@@ -33,6 +33,9 @@ class JobConfiguration implements Serializable {
     @JsonPropertyDescription("Имя ветки по умолчанию. Значение по умолчанию - main.")
     String defaultBranch
 
+    @JsonPropertyDescription("Тег в сообщении последнего коммита, при наличии которого сборка пропускается, например [CI SKIP]. Регистр не учитывается. Если не заполнен, сообщение не проверяется. На запуск пользователем не влияет.")
+    String ciSkipTag
+
     @JsonPropertyDescription("Идентификаторы сохраненных секретов")
     Secrets secrets
 
@@ -87,6 +90,7 @@ class JobConfiguration implements Serializable {
             ", stageFlags=" + stageFlags +
             ", timeoutOptions=" + timeoutOptions +
             ", defaultBranch='" + defaultBranch + '\'' +
+            ", ciSkipTag='" + ciSkipTag + '\'' +
             ", secrets=" + secrets +
             ", initInfoBaseOptions=" + initInfoBaseOptions +
             ", bddOptions=" + bddOptions +
