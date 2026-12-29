@@ -5,6 +5,7 @@ import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.configuration.SourceFormat
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
+import ru.pulsar.jenkins.library.utils.EDT
 import ru.pulsar.jenkins.library.utils.FileUtils
 import ru.pulsar.jenkins.library.utils.Logger
 
@@ -53,7 +54,9 @@ class EdtValidate implements Serializable {
 
         def engine = EdtCliEngineFactory.getEngine(config.edtVersion)
 
-        engine.edtValidate(steps, config, projectList)
+        EDT.withXmx(steps, config) {
+            engine.edtValidate(steps, config, projectList)
+        }
 
         steps.stash(RESULT_STASH, RESULT_FILE)
 

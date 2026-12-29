@@ -15,6 +15,12 @@ class JobConfiguration implements Serializable {
     @JsonPropertyDescription("Версия модуля 1C:Enterprise Development Tools формате xxxx.x.x:x86_64")
     String edtVersion
 
+    @JsonPropertyDescription("""Максимальный размер кучи JVM (Xmx) для операций с EDT, например, 8g или 4096m.
+    Применяется к ring и 1cedtcli через переменную окружения _JAVA_OPTIONS.
+    По умолчанию не заполнен, используются настройки EDT.
+    """)
+    String edtXmx
+
     @JsonPropertyDescription("Путь к корневому каталогу с исходниками конфигурации, в случае хранения исходников в формате EDT, необходимо указать путь к проекту")
     String srcDir
 
@@ -82,6 +88,7 @@ class JobConfiguration implements Serializable {
         return "JobConfiguration{" +
             "v8version='" + v8version + '\'' +
             ", edtVersion='" + edtVersion + '\'' +
+            ", edtXmx='" + edtXmx + '\'' +
             ", srcDir='" + srcDir + '\'' +
             ", sourceFormat=" + sourceFormat +
             ", stageFlags=" + stageFlags +

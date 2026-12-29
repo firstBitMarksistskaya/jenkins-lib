@@ -10,6 +10,7 @@ public class EnvUtils implements EnvironmentAction {
     public String NODE_NAME = "built-in";
     public String WORKSPACE = "ws";
     public String BRANCH_NAME = "master";
+    public String _JAVA_OPTIONS = null;
 
     @Override
     public EnvVars getEnvironment() throws IOException, InterruptedException {

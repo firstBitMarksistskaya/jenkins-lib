@@ -124,6 +124,13 @@ class ConfigurationReaderTest {
   }
 
   @Test
+  void testEdtXmx() {
+    assertThat(ConfigurationReader.create().getEdtXmx()).isEmpty();
+    assertThat(ConfigurationReader.create("{}").getEdtXmx()).isEmpty();
+    assertThat(ConfigurationReader.create("{\"edtXmx\": \"8g\"}").getEdtXmx()).isEqualTo("8g");
+  }
+
+  @Test
   void testEdtAgentLabel() throws IOException {
     // given
     String config = IOUtils.resourceToString(
