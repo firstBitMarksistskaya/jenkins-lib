@@ -21,6 +21,12 @@ class InitInfoBaseOptions implements Serializable {
     @JsonPropertyDescription("Запустить миграцию ИБ")
     Boolean runMigration = true
 
+    @JsonPropertyDescription("""Проверять применимость расширений при загрузке в ИБ.
+    Если расширение не удалось загрузить или есть проблемы его применения, сборка завершается ошибкой.
+    По умолчанию выключено.
+    """)
+    Boolean checkExtensions = false
+
     @JsonPropertyDescription("""Дополнительные шаги, запускаемые через vrunner.
     В каждой строке передается отдельная команда 
     vrunner и ее аргументы (например, "vanessa --settings ./tools/vrunner.first.json")
@@ -81,6 +87,7 @@ class InitInfoBaseOptions implements Serializable {
         return "InitInfoBaseOptions{" +
             "initMethod=" + initMethod +
             ", runMigration=" + runMigration +
+            ", checkExtensions=" + checkExtensions +
             ", vrunnerSettings=" + vrunnerSettings +
             ", templateDBPath=" + templateDBPath +
             ", additionalInitializationSteps=" + additionalInitializationSteps +
