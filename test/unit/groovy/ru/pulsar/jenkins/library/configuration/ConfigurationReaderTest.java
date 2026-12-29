@@ -196,6 +196,12 @@ class ConfigurationReaderTest {
         .isEqualTo("vanessa --settings ./explicit.json");
   }
 
+
+  @Test
+  void ciSkipTagIsEmptyByDefaultAndCanBeOverridden() {
+    assertThat(ConfigurationReader.create("{}").getCiSkipTag()).isEmpty();
+    assertThat(ConfigurationReader.create("{\"ciSkipTag\": \"[CI SKIP]\"}").getCiSkipTag()).isEqualTo("[CI SKIP]");
+  }
 }
 
 
