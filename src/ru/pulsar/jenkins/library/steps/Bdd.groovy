@@ -4,6 +4,7 @@ import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.Logger
+import ru.pulsar.jenkins.library.utils.LogosConfig
 import ru.pulsar.jenkins.library.utils.VRunner
 
 class Bdd implements Serializable, Coverable {
@@ -31,7 +32,7 @@ class Bdd implements Serializable, Coverable {
 
         def options = config.bddOptions
 
-        List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
+        List<String> logosConfig = LogosConfig.toEnv(config.logosConfig)
         steps.withEnv(logosConfig) {
             steps.installLocalDependencies()
             steps.createDir('build/out')

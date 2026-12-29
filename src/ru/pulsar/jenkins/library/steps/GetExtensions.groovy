@@ -7,6 +7,7 @@ import ru.pulsar.jenkins.library.configuration.InitExtensionMethod
 import ru.pulsar.jenkins.library.configuration.InitInfoBaseOptions.Extension
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.Logger
+import ru.pulsar.jenkins.library.utils.LogosConfig
 import ru.pulsar.jenkins.library.utils.VRunner
 import hudson.FilePath
 import ru.pulsar.jenkins.library.utils.FileUtils
@@ -68,7 +69,7 @@ class GetExtensions implements Serializable {
     private void buildExtension(Extension extension, String srcDir, String vrunnerPath, IStepExecutor steps) {
 
         def compileExtCommand = "$vrunnerPath compileexttocfe --src ${srcDir} --out $EXTENSIONS_OUT_DIR/${extension.name}.cfe"
-        List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
+        List<String> logosConfig = LogosConfig.toEnv(config.logosConfig)
         steps.withEnv(logosConfig) {
             VRunner.exec(compileExtCommand)
         }

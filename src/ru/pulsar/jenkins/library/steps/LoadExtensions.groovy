@@ -6,6 +6,7 @@ import ru.pulsar.jenkins.library.configuration.InitInfoBaseOptions
 import ru.pulsar.jenkins.library.configuration.InitInfoBaseOptions.Extension
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.Logger
+import ru.pulsar.jenkins.library.utils.LogosConfig
 import ru.pulsar.jenkins.library.utils.VRunner
 import hudson.FilePath
 import ru.pulsar.jenkins.library.utils.FileUtils
@@ -78,7 +79,7 @@ class LoadExtensions implements Serializable {
             loadCommand += " --settings $vrunnerSettings"
         }
 
-        List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
+        List<String> logosConfig = LogosConfig.toEnv(config.logosConfig)
         steps.withEnv(logosConfig) {
             VRunner.exec(loadCommand)
         }

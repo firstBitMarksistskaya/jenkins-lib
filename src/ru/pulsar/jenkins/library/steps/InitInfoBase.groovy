@@ -6,6 +6,7 @@ import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.BspDetector
 import ru.pulsar.jenkins.library.utils.Logger
+import ru.pulsar.jenkins.library.utils.LogosConfig
 import ru.pulsar.jenkins.library.utils.VRunner
 import ru.pulsar.jenkins.library.utils.FileUtils
 
@@ -40,7 +41,7 @@ class InitInfoBase implements Serializable {
 
         def isInfobaseInitialized = true
 
-        List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
+        List<String> logosConfig = LogosConfig.toEnv(config.logosConfig)
         steps.withEnv(logosConfig) {
 
             String vrunnerPath = VRunner.getVRunnerPath()

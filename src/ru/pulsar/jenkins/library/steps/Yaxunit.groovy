@@ -6,6 +6,7 @@ import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
 import ru.pulsar.jenkins.library.utils.FileUtils
 import ru.pulsar.jenkins.library.utils.Logger
+import ru.pulsar.jenkins.library.utils.LogosConfig
 import ru.pulsar.jenkins.library.utils.VRunner
 
 class Yaxunit implements Serializable, Coverable {
@@ -33,7 +34,7 @@ class Yaxunit implements Serializable, Coverable {
             return
         }
 
-        List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
+        List<String> logosConfig = LogosConfig.toEnv(config.logosConfig)
         steps.withEnv(logosConfig) {
             steps.installLocalDependencies()
         }
