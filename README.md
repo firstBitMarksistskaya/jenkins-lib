@@ -39,6 +39,21 @@
     1. запустить службу Jenkins под обычной учетной записью
     1. запретить выполнение сборок на мастер-ноде и настроить их выполнение на агенте, который запущен интерактивно под обычной учетной записью (рекомендуется).
 
+## Агенты на Windows: длинные пути
+
+Имена объектов 1С вместе с вложенными каталогами (подсистемы, рабочая область EDT в `build/edt-workspace`) легко превышают [ограничение Windows в 260 символов на полный путь](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation). В логе это видно по сообщению git `Filename too long` при получении исходников или очистке рабочего каталога.
+
+1. Включите поддержку длинных путей в Git на агенте. Команда выполняется с правами администратора и действует для всех пользователей, в том числе для учётной записи службы агента:
+
+    ```bat
+    git config --system core.longpaths true
+    ```
+
+    По умолчанию параметр выключен, так как длинные пути не поддерживают Проводник, `cmd.exe` и часть инструментов из состава Git for Windows, см. [описание `core.longpaths`](https://github.com/git-for-windows/git/blob/main/Documentation/config/core.adoc) и [страницу Git for Windows о длинных путях](https://gitforwindows.org/git-cannot-create-a-file-or-directory-with-a-long-path).
+1. Дополнительно сократите путь к рабочему каталогу: в настройках узла Jenkins укажите короткий `Remote root directory`, например `D:\j`. Само по себе это помогает не всегда: относительный путь к файлу вложенной подсистемы может занимать больше 230 символов.
+1. Параметр Windows [`LongPathsEnabled`](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation#registry-setting-to-enable-long-paths) не заменяет `core.longpaths`: он действует только на программы, в манифесте которых объявлена поддержка длинных путей, а в [манифесте Git for Windows](https://github.com/git-for-windows/git/blob/main/compat/win32/git.manifest) её нет.
+1. Чтобы git выводил в лог кириллицу вместо последовательностей вида `\320\236`, выполните `git config --system core.quotePath false`. На саму ошибку [этот параметр](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath) не влияет.
+
 ## Возможности
 
 1. Все шаги можно запустить на базе docker-образов из [onec-docker](https://github.com/firstBitMarksistskaya/onec-docker). См. [памятку по слоям и последовательности сборки](https://github.com/firstBitMarksistskaya/onec-docker/blob/feature/first-bit/Layers.md).
