@@ -35,6 +35,30 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+// Версия Java для запуска тестов: ./gradlew check -PtestJavaVersion=25
+// Если не задана, тесты запускаются на той же Java, что и Gradle.
+val testJavaVersion = providers.gradleProperty("testJavaVersion")
+
+tasks.withType<Test>().configureEach {
+    // Те же пакеты открывает сам Jenkins (Add-Opens в манифесте jenkins.war).
+    // Без этого Groovy 2.4 не может вызвать clone() у массивов.
+    jvmArgs(
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        "--add-opens=java.base/java.io=ALL-UNNAMED",
+        "--add-opens=java.base/java.util=ALL-UNNAMED"
+    )
+
+    if (testJavaVersion.isPresent) {
+        javaLauncher.set(javaToolchains.launcherFor {
+            languageVersion.set(testJavaVersion.map { JavaLanguageVersion.of(it) })
+        })
+    }
+}
+
 val junitVersion = "5.13.4"
 val spockVersion = "1.3-groovy-2.4"
 val groovyVersion = "2.4.21"

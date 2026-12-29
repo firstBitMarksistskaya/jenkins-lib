@@ -13,14 +13,29 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21', '25']
+
+    name: build (Java ${{ matrix.java }})
+
     steps:
     - uses: actions/checkout@v7
-    - name: Set up JDK 17
+    # Gradle 7.6.1 официально не поддерживает Java 21 и 25, поэтому сам он
+    # работает на JDK 17 (последняя в списке), а тесты - на версии из матрицы
+    - name: Set up JDK
       uses: actions/setup-java@v6
       with:
-        java-version: '17'
+        java-version: |
+          ${{ matrix.java }}
+          17
         distribution: 'temurin'
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v6.5.0
     - name: Execute Gradle build
-      run: ./gradlew check
+      run: >-
+        ./gradlew check
+        -PtestJavaVersion=${{ matrix.java }}
+        -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.java }}_X64
+        -Porg.gradle.java.installations.auto-download=false

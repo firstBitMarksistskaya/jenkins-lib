@@ -9,7 +9,7 @@ Always reference these instructions first and fallback to search or bash command
 ## Working Effectively
 
 ### Environment Requirements
-- Java 17 (as specified in GitHub Actions workflow)
+- Java 17 to run Gradle; tests also run on Java 21 and 25 in GitHub Actions
 - Gradle 7.6.1 (via wrapper)
 - Network access to Jenkins and Maven repositories
 - Git for version control
@@ -276,7 +276,7 @@ All timings are consistent and reliable with excellent network access to depende
 ## CI/CD Integration
 
 The project uses GitHub Actions (`.github/workflows/gradle.yml`):
-- Runs on Ubuntu with Java 17  
+- Runs on Ubuntu; Gradle uses Java 17, tests run on Java 17, 21 and 25 (matrix)
 - Executes `./gradlew check`
 - Requires network access to Jenkins repositories
 - Validates on every push and pull request
@@ -286,10 +286,13 @@ The project uses GitHub Actions (`.github/workflows/gradle.yml`):
 # From .github/workflows/gradle.yml
 - uses: actions/setup-java@v4
   with:
-    java-version: '17'  # Java 17 is required
+    # The last version (17) is the one Gradle itself runs on
+    java-version: |
+      ${{ matrix.java }}
+      17
     distribution: 'temurin'
 - uses: gradle/actions/setup-gradle@v4
-- run: ./gradlew check  # Main validation command
+- run: ./gradlew check -PtestJavaVersion=${{ matrix.java }}  # Main validation command
 ```
 
 ### Expected Behavior in CI
