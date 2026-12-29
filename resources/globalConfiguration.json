@@ -48,6 +48,7 @@
   "initInfobase": {
     "initMethod": "fromStorage",
     "runMigration": true,
+    "checkExtensions": false,
     "additionalInitializationSteps": [],
     "templateDBPath": "",
     "vrunnerSettings": "./tools/vrunner.json",

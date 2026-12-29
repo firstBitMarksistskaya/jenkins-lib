@@ -12,6 +12,10 @@ import ru.pulsar.jenkins.library.utils.FileUtils
 
 class LoadExtensions implements Serializable {
 
+    private static final String CHECK_LOG = 'build/load-extension.log'
+    // Обработка загрузки пишет это сообщение, только если расширение установлено
+    private static final String SUCCESS_MESSAGE = 'Установлено расширение'
+
     private final JobConfiguration config
     private final String stageName
 
@@ -65,7 +69,9 @@ class LoadExtensions implements Serializable {
         FilePath localPathToExt = FileUtils.getFilePath(pathToExt)
 
         // Команда загрузки расширения
-        String loadCommand = vrunnerPath + ' run --command "Путь=' + localPathToExt + ';ЗавершитьРаботуСистемы;" --execute '
+        boolean checkExtension = config.initInfoBaseOptions.checkExtensions
+        String checkParameter = checkExtension ? 'ПроверитьПрименимость;' : ''
+        String loadCommand = vrunnerPath + ' run --command "Путь=' + localPathToExt + ';' + checkParameter + 'ЗавершитьРаботуСистемы;" --execute '
         String executeParameter = '$runnerRoot/epf/ЗагрузитьРасширениеВРежимеПредприятия.epf'
         if (steps.isUnix()) {
             executeParameter = '\\' + executeParameter
@@ -80,7 +86,25 @@ class LoadExtensions implements Serializable {
 
         List<String> logosConfig = ["LOGOS_CONFIG=$config.logosConfig"]
         steps.withEnv(logosConfig) {
-            VRunner.exec(loadCommand)
+            if (checkExtension) {
+                loadWithCheck(extension, loadCommand, steps)
+            } else {
+                VRunner.exec(loadCommand)
+            }
+        }
+    }
+
+    // Обработка загрузки сообщает об ошибках только текстом: vrunner run в этом случае возвращает 0.
+    // Вывод идет через файл, а не returnStdout, чтобы не потерять его при ненулевом коде возврата.
+    private void loadWithCheck(Extension extension, String loadCommand, IStepExecutor steps) {
+        String command = VRunner.appendV8Version(loadCommand, config.v8version)
+        int status = VRunner.exec("$command > \"$CHECK_LOG\" 2>&1", true)
+
+        String output = steps.readFile(CHECK_LOG, 'UTF-8')
+        Logger.println(output)
+
+        if (status != 0 || !output.contains(SUCCESS_MESSAGE)) {
+            steps.error("Расширение ${extension.name} не загружено или не может быть применено. Причина - в выводе vrunner выше")
         }
     }
 
