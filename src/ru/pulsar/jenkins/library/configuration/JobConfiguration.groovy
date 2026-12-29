@@ -9,6 +9,9 @@ import ru.pulsar.jenkins.library.ioc.ContextRegistry
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 class JobConfiguration implements Serializable {
+    @JsonPropertyDescription("Пользовательский глобальный конфиг: адрес http(s) или путь к файлу относительно рабочего каталога. Накладывается поверх конфигурации библиотеки, но до настроек проекта")
+    String customGlobalConfig
+
     @JsonPropertyDescription("Версия платформы 1С:Предприятие в формате 8.3.хх.хххх.")
     String v8version
 
@@ -80,7 +83,8 @@ class JobConfiguration implements Serializable {
     @NonCPS
     String toString() {
         return "JobConfiguration{" +
-            "v8version='" + v8version + '\'' +
+            "customGlobalConfig='" + customGlobalConfig + '\'' +
+            ", v8version='" + v8version + '\'' +
             ", edtVersion='" + edtVersion + '\'' +
             ", srcDir='" + srcDir + '\'' +
             ", sourceFormat=" + sourceFormat +

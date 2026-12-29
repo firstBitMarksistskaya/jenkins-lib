@@ -1,5 +1,6 @@
 {
   "$schema": "schema.json",
+  "customGlobalConfig": "",
   "v8version": "8.3",
   "edtVersion": "",
   "srcDir": "src/cf",
