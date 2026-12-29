@@ -140,6 +140,10 @@
       "type" : "string",
       "description" : "Версия модуля 1C:Enterprise Development Tools формате xxxx.x.x:x86_64"
     },
+    "edtXmx" : {
+      "type" : "string",
+      "description" : "Максимальный размер кучи JVM (Xmx) для операций с EDT, например, 8g или 4096m.\n    Применяется к ring и 1cedtcli через переменную окружения _JAVA_OPTIONS.\n    По умолчанию не заполнен, используются настройки EDT.\n    "
+    },
     "initInfobase" : {
       "type" : "object",
       "properties" : {

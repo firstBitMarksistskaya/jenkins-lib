@@ -5,6 +5,7 @@ import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.configuration.SourceFormat
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
+import ru.pulsar.jenkins.library.utils.EDT
 import ru.pulsar.jenkins.library.utils.FileUtils
 import ru.pulsar.jenkins.library.utils.Logger
 
@@ -41,12 +42,16 @@ class EdtToDesignerFormatTransformation implements Serializable {
 
         def engine = EdtCliEngineFactory.getEngine(config.edtVersion)
 
-        engine.edtToDesignerTransformConfiguration(steps, config)
+        EDT.withXmx(steps, config) {
+            engine.edtToDesignerTransformConfiguration(steps, config)
+        }
         steps.zip(CONFIGURATION_DIR, CONFIGURATION_ZIP)
         steps.stash(CONFIGURATION_ZIP_STASH, CONFIGURATION_ZIP)
 
         if (config.needLoadExtensions()) {
-            engine.edtToDesignerTransformExtensions(steps, config)
+            EDT.withXmx(steps, config) {
+                engine.edtToDesignerTransformExtensions(steps, config)
+            }
             steps.zip(EXTENSION_DIR, EXTENSION_ZIP)
             steps.stash(EXTENSION_ZIP_STASH, EXTENSION_ZIP)
         }

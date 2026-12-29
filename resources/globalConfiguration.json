@@ -2,6 +2,7 @@
   "$schema": "schema.json",
   "v8version": "8.3",
   "edtVersion": "",
+  "edtXmx": "",
   "srcDir": "src/cf",
   "sourceFormat": "designer",
   "defaultBranch": "main",
