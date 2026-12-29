@@ -76,7 +76,10 @@ class SyntaxCheck {
                 command += " --exception-file $options.exceptionFile"
             }
 
-            if (options.checkModes.length > 0) {
+            // Параметр командной строки приоритетнее файла настроек, поэтому не перекрываем --mode из файла
+            if (VRunner.configContainsCommandSetting(options.vrunnerSettings, "syntax-check", "--mode")) {
+                Logger.println("Режимы проверки заданы в $options.vrunnerSettings, параметр checkModes не используется")
+            } else if (options.checkModes.length > 0) {
                 def checkModes = options.checkModes.join(" ")
                 command += " --mode $checkModes"
             }
