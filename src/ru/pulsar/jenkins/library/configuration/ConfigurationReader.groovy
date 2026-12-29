@@ -1,14 +1,19 @@
 package ru.pulsar.jenkins.library.configuration
 
 import com.cloudbees.groovy.cps.NonCPS
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.MapperFeature
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
+import hudson.AbortException
 import org.apache.commons.beanutils.BeanUtilsBean
 import org.apache.commons.beanutils.ConvertUtilsBean
 import ru.pulsar.jenkins.library.IStepExecutor
 import ru.pulsar.jenkins.library.configuration.notification.IMNotificationOptions
 import ru.pulsar.jenkins.library.configuration.notification.email.EmailExtConfiguration
 import ru.pulsar.jenkins.library.ioc.ContextRegistry
+import ru.pulsar.jenkins.library.utils.Logger
 
 import static java.util.Collections.emptySet
 
@@ -35,6 +40,7 @@ class ConfigurationReader implements Serializable {
     }
 
     private static final String DEFAULT_CONFIGURATION_RESOURCE = 'globalConfiguration.json'
+    private static final String CUSTOM_GLOBAL_CONFIG_DOWNLOAD_PATH = 'build/customGlobalConfig.json'
 
     static JobConfiguration create() {
         IStepExecutor steps = ContextRegistry.getContext().getStepExecutor()
@@ -50,7 +56,78 @@ class ConfigurationReader implements Serializable {
         def globalConfiguration = create()
         def jobConfiguration = mapper.readValue(config, JobConfiguration.class)
 
+        String customGlobalConfig = jobConfiguration.customGlobalConfig?.trim()
+        if (customGlobalConfig) {
+            String customConfig = loadCustomGlobalConfig(customGlobalConfig)
+            jobConfiguration = applyToCustomGlobalConfig(customGlobalConfig, customConfig, config)
+        }
+
         return mergeConfigurations(globalConfiguration, jobConfiguration)
+    }
+
+    private static String loadCustomGlobalConfig(String source) {
+        IStepExecutor steps = ContextRegistry.getContext().getStepExecutor()
+
+        Logger.println("Загрузка пользовательского глобального конфига: $source")
+
+        String path = source
+        if (source ==~ /(?i)https?:\/\/.*/) {
+            // Через файл, а не через тело ответа, чтобы кодировка не зависела от заголовков сервера.
+            path = CUSTOM_GLOBAL_CONFIG_DOWNLOAD_PATH
+            steps.httpRequest(source, path, 'NONE', false)
+        }
+
+        if (!steps.fileExists(path)) {
+            throw new AbortException("Не найден пользовательский глобальный конфиг: $source")
+        }
+
+        return steps.readFile(path, 'UTF-8')
+    }
+
+    /**
+     * Накладывает конфиг проекта на пользовательский глобальный конфиг.
+     * Слияние выполняется до десериализации, чтобы значения по умолчанию из классов настроек
+     * не затирали то, что задано в пользовательском конфиге и не указано в проекте.
+     */
+    @NonCPS
+    private static JobConfiguration applyToCustomGlobalConfig(String source, String customConfig, String projectConfig) {
+        JsonNode customNode
+        try {
+            customNode = mapper.readTree(customConfig)
+            // Проверяем и типы значений, чтобы ошибка указывала на источник, а не на конфиг проекта.
+            mapper.readValue(customConfig, JobConfiguration.class)
+        } catch (JsonProcessingException e) {
+            // Сообщение Jackson может содержать фрагмент конфига, поэтому в лог выводим только позицию.
+            def location = e.location
+            String position = location == null ? "" : " (строка ${location.lineNr}, позиция ${location.columnNr})"
+            throw new AbortException("Некорректный пользовательский глобальный конфиг $source$position")
+        }
+
+        if (!(customNode instanceof ObjectNode)) {
+            throw new AbortException("Некорректный пользовательский глобальный конфиг $source: ожидается объект JSON")
+        }
+
+        ObjectNode merged = (ObjectNode) customNode
+        mergeJson(merged, (ObjectNode) mapper.readTree(projectConfig))
+        return mapper.treeToValue(merged, JobConfiguration.class)
+    }
+
+    @NonCPS
+    private static void mergeJson(ObjectNode base, ObjectNode toMerge) {
+        toMerge.fields().each { entry ->
+            JsonNode value = entry.value
+            if (value.isNull()) {
+                return
+            }
+            // Имена свойств в конфигурации не зависят от регистра.
+            String key = base.fieldNames().find { it.equalsIgnoreCase(entry.key) } ?: entry.key
+            JsonNode baseValue = base.get(key)
+            if (baseValue instanceof ObjectNode && value instanceof ObjectNode) {
+                mergeJson(baseValue, value)
+            } else {
+                base.set(key, value)
+            }
+        }
     }
 
     private static JobConfiguration mergeConfigurations(

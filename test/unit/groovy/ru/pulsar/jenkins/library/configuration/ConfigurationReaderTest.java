@@ -3,6 +3,7 @@ package ru.pulsar.jenkins.library.configuration;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.pulsar.jenkins.library.IStepExecutor;
 import ru.pulsar.jenkins.library.configuration.notification.TelegramNotificationOptions;
 import ru.pulsar.jenkins.library.configuration.sonarqube.GenericIssueFormat;
 import ru.pulsar.jenkins.library.utils.TestUtils;
@@ -11,6 +12,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static ru.pulsar.jenkins.library.configuration.BranchAnalysisConfiguration.AUTO;
 
 class ConfigurationReaderTest {
@@ -194,6 +202,148 @@ class ConfigurationReaderTest {
     assertThat(jobConfiguration.getBddOptions().getVrunnerSteps()).hasSize(1);
     assertThat(jobConfiguration.getBddOptions().getVrunnerSteps()[0])
         .isEqualTo("vanessa --settings ./explicit.json");
+  }
+
+  @Test
+  void customGlobalConfigIsAppliedBetweenLibraryAndProjectConfigs() {
+    mockCustomGlobalConfig("""
+      {
+        "v8version": "8.3.20.1000",
+        "defaultBranch": "develop",
+        "stages": { "bdd": true, "smoke": true },
+        "timeout": { "bdd": 30 },
+        "syntaxCheck": { "checkModes": ["-Server", "-ThinClient"] },
+        "notifications": { "telegram": { "onAlways": false, "onFailure": true } }
+      }
+      """);
+
+    JobConfiguration jobConfiguration = ConfigurationReader.create("""
+      {
+        "customGlobalConfig": "ci/global.json",
+        "V8Version": "8.3.25.1000",
+        "defaultBranch": null,
+        "stages": { "smoke": false },
+        "syntaxCheck": { "checkModes": ["-WebClient"] },
+        "notifications": { "telegram": { "onSuccess": true } }
+      }
+      """);
+
+    // проект важнее пользовательского конфига, регистр имён не важен
+    assertThat(jobConfiguration.getV8version()).isEqualTo("8.3.25.1000");
+    assertThat(jobConfiguration.getStageFlags().getSmoke()).isFalse();
+    assertThat(jobConfiguration.getSyntaxCheckOptions().getCheckModes()).containsExactly("-WebClient");
+
+    // пользовательский конфиг важнее встроенного
+    assertThat(jobConfiguration.getDefaultBranch()).isEqualTo("develop");
+    assertThat(jobConfiguration.getStageFlags().getBdd()).isTrue();
+    assertThat(jobConfiguration.getTimeoutOptions().getBdd()).isEqualTo(30);
+
+    TelegramNotificationOptions telegram = (TelegramNotificationOptions) jobConfiguration.getNotificationsOptions().getImNotificationOptions().get("telegram");
+    assertThat(telegram.getOnAlways()).isFalse();
+    assertThat(telegram.getOnFailure()).isTrue();
+    assertThat(telegram.getOnSuccess()).isTrue();
+
+    // остальное берётся из встроенного
+    assertThat(jobConfiguration.getSrcDir()).isEqualTo("src/cf");
+    assertThat(jobConfiguration.getTimeoutOptions().getSmoke()).isEqualTo(240);
+  }
+
+  @Test
+  void classDefaultsDoNotOverrideCustomGlobalConfig() {
+    mockCustomGlobalConfig("""
+      {
+        "initInfobase": { "runMigration": false },
+        "yaxunit": { "publishToJUnitReport": false, "coverage": true, "dbgsPort": 1600 },
+        "syntaxCheck": { "groupErrorsByMetadata": false }
+      }
+      """);
+
+    // в проекте заданы другие поля тех же разделов
+    JobConfiguration jobConfiguration = ConfigurationReader.create("""
+      {
+        "customGlobalConfig": "ci/global.json",
+        "initInfobase": { "initMethod": "fromSource" },
+        "yaxunit": { "configPath": "./custom.json" },
+        "syntaxCheck": { "exceptionFile": "./custom.txt" }
+      }
+      """);
+
+    assertThat(jobConfiguration.getInitInfoBaseOptions().getInitMethod()).isEqualTo(InitInfoBaseMethod.FROM_SOURCE);
+    assertThat(jobConfiguration.getInitInfoBaseOptions().getRunMigration()).isFalse();
+    assertThat(jobConfiguration.getYaxunitOptions().getConfigPath()).isEqualTo("./custom.json");
+    assertThat(jobConfiguration.getYaxunitOptions().isPublishToJUnitReport()).isFalse();
+    assertThat(jobConfiguration.getYaxunitOptions().getCoverage()).isTrue();
+    assertThat(jobConfiguration.getYaxunitOptions().getDbgsPort()).isEqualTo(1600);
+    assertThat(jobConfiguration.getSyntaxCheckOptions().isGroupErrorsByMetadata()).isFalse();
+  }
+
+  @Test
+  void nestedCustomGlobalConfigIsNotLoaded() {
+    IStepExecutor steps = mockCustomGlobalConfig("{ \"customGlobalConfig\": \"ci/other.json\" }");
+
+    JobConfiguration jobConfiguration = ConfigurationReader.create("{ \"customGlobalConfig\": \"ci/global.json\" }");
+
+    assertThat(jobConfiguration.getCustomGlobalConfig()).isEqualTo("ci/global.json");
+    verify(steps, times(1)).readFile(anyString(), anyString());
+  }
+
+  @Test
+  void customGlobalConfigIsDownloadedByUrl() {
+    IStepExecutor steps = mockCustomGlobalConfig("build/customGlobalConfig.json", "{ \"defaultBranch\": \"develop\" }");
+
+    JobConfiguration jobConfiguration = ConfigurationReader.create("{ \"customGlobalConfig\": \"https://example.com/global.json\" }");
+
+    verify(steps).httpRequest("https://example.com/global.json", "build/customGlobalConfig.json", "NONE", false);
+    assertThat(jobConfiguration.getDefaultBranch()).isEqualTo("develop");
+  }
+
+  @Test
+  void emptyCustomGlobalConfigIsIgnored() {
+    IStepExecutor steps = TestUtils.getMockedStepExecutor();
+    TestUtils.setupMockedContext(steps);
+
+    ConfigurationReader.create("{ \"customGlobalConfig\": \" \" }");
+
+    verify(steps, never()).readFile(anyString(), anyString());
+    verify(steps, never()).httpRequest(anyString(), anyString(), anyString(), anyBoolean());
+  }
+
+  @Test
+  void missingCustomGlobalConfigFails() {
+    assertThatThrownBy(() -> ConfigurationReader.create("{ \"customGlobalConfig\": \"ci/missing.json\" }"))
+      .hasMessageContaining("Не найден пользовательский глобальный конфиг: ci/missing.json");
+  }
+
+  @Test
+  void invalidCustomGlobalConfigFailsWithoutLeakingContent() {
+    for (String content : new String[]{
+      "{ \"v8version\": \"topSecret\", oops",
+      "{ \"timeout\": { \"bdd\": \"topSecret\" } }",
+      "[\"topSecret\"]",
+      "\"topSecret\"",
+      "null",
+      ""
+    }) {
+      mockCustomGlobalConfig(content);
+
+      assertThatThrownBy(() -> ConfigurationReader.create("{ \"customGlobalConfig\": \"ci/global.json\" }"))
+        .as(content)
+        .hasMessageContaining("Некорректный пользовательский глобальный конфиг ci/global.json")
+        .hasMessageNotContaining("topSecret")
+        .hasNoCause();
+    }
+  }
+
+  private static IStepExecutor mockCustomGlobalConfig(String content) {
+    return mockCustomGlobalConfig("ci/global.json", content);
+  }
+
+  private static IStepExecutor mockCustomGlobalConfig(String path, String content) {
+    IStepExecutor steps = TestUtils.getMockedStepExecutor();
+    doReturn(true).when(steps).fileExists(path);
+    doReturn(content).when(steps).readFile(path, "UTF-8");
+    TestUtils.setupMockedContext(steps);
+    return steps;
   }
 
 }
