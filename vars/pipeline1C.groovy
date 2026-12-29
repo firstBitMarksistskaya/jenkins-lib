@@ -1,5 +1,6 @@
 /* groovylint-disable NestedBlockDepth */
 import groovy.transform.Field
+import hudson.AbortException
 import ru.pulsar.jenkins.library.configuration.JobConfiguration
 import ru.pulsar.jenkins.library.configuration.SourceFormat
 import ru.pulsar.jenkins.library.utils.RepoUtils
@@ -19,6 +20,12 @@ String agentEdt
 // Флаг, указывающий на успешность инициализации информационной базы
 Boolean isInfobaseInitialized = true
 
+@Field
+final String INFOBASE_STATE_STASH = 'infobase-state'
+
+@Field
+final String INFOBASE_STATE_FILE = 'build/infobase-initialized.txt'
+
 void call() {
 
     //noinspection GroovyAssignabilityCheck
@@ -28,6 +35,8 @@ void call() {
         options {
             buildDiscarder(logRotator(numToKeepStr: '30'))
             timestamps()
+            // Без сохраненных stash перезапуск со стадии не получит ИБ и результаты предыдущих стадий
+            preserveStashes(buildCount: 1)
         }
 
         stages {
@@ -42,16 +51,15 @@ void call() {
 
                 steps {
                     script {
-                        applyDebugOverridesIfNeeded()
-                        config = jobConfiguration() as JobConfiguration
-                        agent1C = config.v8AgentLabel()
-                        agentEdt = config.edtAgentLabel()
-                        RepoUtils.computeRepoSlug(env.GIT_URL)
+                        initState(env.GIT_URL as String)
                     }
                 }
             }
 
             stage('Подготовка') {
+                when {
+                    expression { restoreStateIfNeeded(false) }
+                }
                 parallel {
                     stage('Подготовка 1С базы') {
                         when {
@@ -141,6 +149,8 @@ void call() {
                                                 // Инициализация и первичная миграция
                                                 script {
                                                     isInfobaseInitialized = initInfobase config
+                                                    writeFile file: INFOBASE_STATE_FILE, text: isInfobaseInitialized.toString()
+                                                    stash name: INFOBASE_STATE_STASH, includes: INFOBASE_STATE_FILE
                                                 }
                                             }
                                         }
@@ -180,6 +190,9 @@ void call() {
             }
 
             stage('Проверка качества') {
+                when {
+                    expression { restoreStateIfNeeded() }
+                }
                 parallel {
                     stage('EDT контроль') {
                         when {
@@ -369,7 +382,7 @@ void call() {
                 }
                 when {
                     beforeAgent true
-                    expression { config.stageFlags.sonarqube }
+                    expression { restoreStateIfNeeded() && config.stageFlags.sonarqube }
                 }
                 steps {
                     restoreDebugOverridesIfNeeded()
@@ -390,4 +403,49 @@ void call() {
         }
     }
 
+}
+
+private void initState(String gitUrl) {
+    applyDebugOverridesIfNeeded()
+    config = jobConfiguration() as JobConfiguration
+    agent1C = config.v8AgentLabel()
+    agentEdt = config.edtAgentLabel()
+    RepoUtils.computeRepoSlug(gitUrl)
+}
+
+/**
+ * При перезапуске сборки с конкретной стадии pre-stage не выполняется, поэтому состояние читается заново.
+ * Вызывать только из when стадий верхнего уровня: они вычисляются последовательно, до запуска параллельных веток.
+ *
+ * @param infobaseIsReady ИБ подготовлена в исходной сборке, нужно восстановить результат ее инициализации
+ */
+private boolean restoreStateIfNeeded(boolean infobaseIsReady = true) {
+    if (config != null) {
+        return true
+    }
+
+    echo 'Сборка перезапущена со стадии, повторное чтение конфигурации'
+    node('agent') {
+        def scmVars = checkout scm
+        initState(scmVars.GIT_URL as String)
+
+        if (infobaseIsReady && config.stageFlags.initSteps) {
+            restoreInfobaseState()
+        }
+    }
+
+    return true
+}
+
+private void restoreInfobaseState() {
+    try {
+        unstash INFOBASE_STATE_STASH
+    } catch (AbortException ignored) {
+        echo 'Сведения об инициализации ИБ в исходной сборке отсутствуют'
+        return
+    }
+    isInfobaseInitialized = readFile(INFOBASE_STATE_FILE).trim() == 'true'
+    if (!isInfobaseInitialized) {
+        unstable('Инициализация ИБ не выполнена в исходной сборке')
+    }
 }
