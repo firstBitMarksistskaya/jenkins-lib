@@ -286,9 +286,10 @@ The project uses GitHub Actions (`.github/workflows/gradle.yml`):
 # From .github/workflows/gradle.yml
 - uses: actions/setup-java@v4
   with:
+    # The last version (17) is the one Gradle itself runs on
     java-version: |
       ${{ matrix.java }}
-      17                # Gradle itself runs on Java 17
+      17
     distribution: 'temurin'
 - uses: gradle/actions/setup-gradle@v4
 - run: ./gradlew check -PtestJavaVersion=${{ matrix.java }}  # Main validation command
