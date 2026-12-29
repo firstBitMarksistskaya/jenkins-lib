@@ -56,8 +56,38 @@ class FileUtils {
             // If the path is a local file, copy the file
             String localPath = getAbsolutePath(filePathFrom, env)
             FilePath localFilePath = getFilePath(localPath)
-            localPathToFile.copyFrom(localFilePath)
+            copyFileOnAgent(localFilePath, localPathToFile)
         }
+    }
+
+    /**
+     * Копирует файл командой ОС на текущем агенте.
+     * FilePath.copyFrom здесь не подходит: данные идут через контроллер, а сам вызов выполняется
+     * в потоке CPS, который Jenkins прерывает через 5 минут. Большие файлы скопироваться не успевают.
+     */
+    private static void copyFileOnAgent(FilePath from, FilePath to) {
+        IStepExecutor steps = ContextRegistry.getContext().getStepExecutor()
+
+        to.getParent().mkdirs()
+
+        // Копия должна быть доступна для записи, даже если исходный файл защищен от нее
+        if (steps.isUnix()) {
+            String source = quoteForShell(from.getRemote())
+            String target = quoteForShell(to.getRemote())
+            steps.cmd("cp -f $source $target && chmod u+w $target")
+        } else {
+            String source = quoteForBatch(from.getRemote())
+            String target = quoteForBatch(to.getRemote())
+            steps.cmd("copy /Y $source $target && attrib -R $target")
+        }
+    }
+
+    private static String quoteForShell(String path) {
+        return "'" + path.replace("'", "'\\''") + "'"
+    }
+
+    private static String quoteForBatch(String path) {
+        return '"' + path.replace('/', '\\').replace('%', '%%') + '"'
     }
 
     private static boolean isValidUrl(String url) {
