@@ -7,6 +7,9 @@ enum InitExtensionMethod {
     SOURCE,
 
     @JsonProperty("fromFile")
-    FILE
+    FILE,
+
+    @JsonProperty("fromStorage")
+    STORAGE
 
 }
